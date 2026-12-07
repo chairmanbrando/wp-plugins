@@ -54,10 +54,13 @@ class SocialifyImage {
         $this->image->blob = base64_encode($this->magic->getImageBlob());
         $this->image->mime = $this->magic->getImageMimeType();
         $this->image->type = $outputType;
-        $this->image->name = sanitize_title($image['name']) . '-stripped';
+
+        // Drop the original extension before sanitizing, otherwise `photo.jpg`
+        // becomes `photo-jpg`. The output template adds the new extension.
+        $this->image->name = sanitize_title(pathinfo($image['name'], PATHINFO_FILENAME)) . '-stripped';
 
         if ($this->config->copy) {
-            $this->save_copy();
+            $this->save_copy($image['name']);
         }
 
         return $this->magic->clear();
@@ -89,20 +92,25 @@ class SocialifyImage {
         }
 
         if ($nw !== $ow) {
-            // Lanczos is slow but much better than `scaleImage()`.
+            // Lanczos is slow/"slow" but much better than `scaleImage()`.
             $this->magic->resizeImage(intval($nw), intval($nh), Imagick::FILTER_LANCZOS, 1);
         }
     }
 
-    private function save_copy() {
+    private function save_copy($original) {
         $to = wp_upload_dir()['basedir'] . '/socialify';
 
         if (! file_exists($to)) {
             mkdir($to);
         }
 
-        $name = sprintf('%s--%s', sanitize_title($_SERVER['REMOTE_ADDR']), $this->image->name);
-        $to   = "{$to}/{$name}";
+        $ext  = preg_replace('/[^a-z0-9]/', '', strtolower(pathinfo($original, PATHINFO_EXTENSION)));
+        $name = sprintf(
+            '%s--%s',
+            sanitize_title($_SERVER['REMOTE_ADDR']),
+            sanitize_title(pathinfo($original, PATHINFO_FILENAME))
+        );
+        $to   = $ext ? "{$to}/{$name}.{$ext}" : "{$to}/{$name}";
 
         return move_uploaded_file($this->image->temp, $to);
     }
