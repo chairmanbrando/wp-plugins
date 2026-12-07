@@ -11,7 +11,7 @@ class SocialifyImage {
     // Sometimes shit breaks.
     public $error;
 
-    public function __construct($maxw, $maxh, $copy) {
+    public function __construct(int $maxw, int $maxh, bool $copy) {
         $this->config = new stdClass;
         $this->config->maxw = $maxw;
         $this->config->maxh = $maxh;
@@ -28,11 +28,11 @@ class SocialifyImage {
 
     // ----- @publics ------------------------------------------------------- //
 
-    public function get_data() {
+    public function get_data(): stdClass {
         return $this->image;
     }
 
-    public function process($image, $outputType) {
+    public function process(array $image, string $outputType): bool {
         if ($image['error']) {
             $this->error = $image['error'];
             return false;
@@ -68,7 +68,7 @@ class SocialifyImage {
 
     // ----- @privates ------------------------------------------------------ //
 
-    private function resize($type, $quality = 75) {
+    private function resize(string $type, int $quality = 75): void {
         $ow = $nw = $this->magic->getImageWidth();
         $oh = $nh = $this->magic->getImageHeight();
 
@@ -97,7 +97,7 @@ class SocialifyImage {
         }
     }
 
-    private function save_copy($original) {
+    private function save_copy(string $original): bool {
         $to = wp_upload_dir()['basedir'] . '/socialify';
 
         if (! file_exists($to)) {
@@ -115,7 +115,7 @@ class SocialifyImage {
         return move_uploaded_file($this->image->temp, $to);
     }
 
-    private function strip_exif() {
+    private function strip_exif(): void {
         $profiles = $this->magic->getImageProfiles('icc', true);
 
         // This kills *everything* including a color profile we want to keep.
