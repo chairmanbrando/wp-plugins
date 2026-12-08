@@ -48,6 +48,9 @@ class SocialifyImage {
             return false;
         }
 
+        // Orient first: rotating can swap width and height, which `resize()`
+        // relies on, and `strip_exif()` throws away the orientation flag.
+        $this->auto_orient();
         $this->resize($outputType);
         $this->strip_exif();
 
@@ -95,6 +98,41 @@ class SocialifyImage {
             // Lanczos is slow/"slow" but much better than `scaleImage()`.
             $this->magic->resizeImage(intval($nw), intval($nh), Imagick::FILTER_LANCZOS, 1);
         }
+    }
+
+    /**
+     * Cameras often store pixels sideways and set an EXIF orientation flag
+     * telling viewers how to display them. Since we strip EXIF, bake that
+     * orientation into the pixels themselves first.
+     */
+    private function auto_orient(): void {
+        switch ($this->magic->getImageOrientation()) {
+            case Imagick::ORIENTATION_TOPRIGHT:    // 2
+                $this->magic->flopImage();
+                break;
+            case Imagick::ORIENTATION_BOTTOMRIGHT: // 3
+                $this->magic->rotateImage('#000', 180);
+                break;
+            case Imagick::ORIENTATION_BOTTOMLEFT:  // 4
+                $this->magic->flipImage();
+                break;
+            case Imagick::ORIENTATION_LEFTTOP:     // 5
+                $this->magic->transposeImage();
+                break;
+            case Imagick::ORIENTATION_RIGHTTOP:    // 6
+                $this->magic->rotateImage('#000', 90);
+                break;
+            case Imagick::ORIENTATION_RIGHTBOTTOM: // 7
+                $this->magic->transverseImage();
+                break;
+            case Imagick::ORIENTATION_LEFTBOTTOM:  // 8
+                $this->magic->rotateImage('#000', -90);
+                break;
+            default: // 0 (undefined) or 1 (already upright)
+                return;
+        }
+
+        $this->magic->setImageOrientation(Imagick::ORIENTATION_TOPLEFT);
     }
 
     private function save_copy(string $original): bool {
